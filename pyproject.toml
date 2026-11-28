@@ -7,7 +7,13 @@ authors = [
     { name = "Andrea Penacastro", email = "andrea.penacastro@gmail.com" }
 ]
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "beautifulsoup4>=4.15.0",
+    "lxml>=6.2.0",
+    "pandas>=3.1.1",
+    "pyarrow>=26.0.1",
+    "requests>=2.34.2",
+]
 
 [project.scripts]
 genai-complianceagent = "genai_complianceagent:main"
