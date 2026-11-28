@@ -46,8 +46,12 @@ def clean(s):
 
 def lines_of(node):
     """Text lines of a node; a lone list marker is joined to the line after it."""
+    for t in node.find_all("span", class_=re.compile(r"super")):
+        if not t.find_parent("a"):  # a real exponent (10^25), not a footnote link
+            t.insert(0, "^")
     for t in node.find_all(INLINE):
         t.unwrap()
+    node.smooth()  # merge the text pieces left by unwrap, so italics don't break lines
     raw = [clean(x) for x in node.get_text("\n").split("\n")]
     raw = [x for x in raw if x]
     merged = []
