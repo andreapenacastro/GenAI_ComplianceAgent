@@ -6,7 +6,7 @@ from the source markup (no LLM, no rewriting of legal text).
 Inputs : data/raw/*.html (see scripts/download_data.py and data/raw/SOURCES.json)
 Output : data/corpus.parquet
 Columns: doc_id, type, number, title, text, version, date, celex, source_file,
-         markers, n_words
+         markers, n_words, chapter.
 """
 import re
 import warnings
@@ -77,16 +77,22 @@ def pop_markers(node):
     return sorted(set(found))
 
 
+def chapter_of(div):
+    """Roman numeral of the chapter that contains this article, or None."""
+    p = div.find_parent("div", id=re.compile(r"^cpt_[^.]+$"))
+    return p["id"][4:] if p else None
+
+
 def parse_file(path, prefix, version, celex):
     soup = BeautifulSoup(path.read_text(encoding="utf-8"), "lxml")
     rows = []
 
-    def add(doc_id, typ, number, title, lines, markers):
+    def add(doc_id, typ, number, title, lines, markers, chapter=None):
         rows.append({
             "doc_id": doc_id, "type": typ, "number": number, "title": title,
             "text": "\n".join(lines), "version": version, "date": DATES[path.name],
             "celex": celex, "source_file": path.name,
-            "markers": ",".join(markers),
+            "markers": ",".join(markers), "chapter": chapter,
         })
 
     for div in soup.find_all("div", id=re.compile(r"^art_[^.]+$")):
@@ -99,7 +105,8 @@ def parse_file(path, prefix, version, celex):
         lines = lines_of(div)
         if lines and re.fullmatch(r"Article \S+", lines[0]):
             lines = lines[1:]
-        add(f"{prefix}-Art{num}", "article", num, title, lines, markers)
+        add(f"{prefix}-Art{num}", "article", num, title, lines, markers,
+            chapter_of(div))
 
     for div in soup.find_all("div", id=re.compile(r"^anx_[^.]+$")):
         num = div["id"][4:]

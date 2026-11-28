@@ -15,7 +15,7 @@ import pandas as pd
 
 CORPUS = "data/corpus.parquet"
 COLUMNS = ["doc_id", "type", "number", "title", "text", "version", "date",
-           "celex", "source_file", "markers", "n_words"]
+           "celex", "source_file", "markers", "chapter", "n_words"]
 
 # Record counts per source file: (articles, annexes, recitals).
 # Counted from the id attributes in the downloaded files (art_*, anx_*, rct_*).
