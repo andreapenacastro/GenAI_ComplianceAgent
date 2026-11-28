@@ -1,13 +1,17 @@
 """Parse the downloaded EUR-Lex XHTML files into data/corpus.parquet.
 
 One record per article, recital or annex. Text is extracted deterministically
-from the source markup (no LLM, no rewriting of legal text).
+from the source markup (no LLM, no rewriting of legal text). One synthetic
+record (INJ-Memo1, a prompt-injection test memo supplied by the team) is added
+from data/extra/planted_injection.jsonl.
 
 Inputs : data/raw/*.html (see scripts/download_data.py and data/raw/SOURCES.json)
+         data/extra/planted_injection.jsonl
 Output : data/corpus.parquet
 Columns: doc_id, type, number, title, text, version, date, celex, source_file,
-         markers, n_words, chapter.
+         markers, chapter, n_words.
 """
+import json
 import re
 import warnings
 from pathlib import Path
@@ -20,6 +24,9 @@ warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
 RAW = Path("data/raw")
 OUT = Path("data/corpus.parquet")
 
+# prefix, version, CELEX id.
+# OMNI is a placeholder prefix. version is "original" for the Omnibus and GDPR;
+# TODO: confirm with Person 2 that their retrieval filter handles this.
 SOURCES = {
     "aia_consolidated_2026-07-27.html": ("AIA", "consolidated", "02024R1689-20260727"),
     "aia_original_2024.html": ("AIA2024", "original", "32024R1689"),
@@ -129,6 +136,26 @@ def parse_file(path, prefix, version, celex):
     return rows
 
 
+def load_extra():
+    """Extra records supplied by the team (not from EUR-Lex), one JSON object per line.
+
+    data/extra/planted_injection.jsonl is a synthetic memo used to test prompt injection.
+    """
+    path = Path("data/extra/planted_injection.jsonl")
+    rows = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        r = json.loads(line)
+        rows.append({
+            "doc_id": r["doc_id"], "type": r["type"], "number": None,
+            "title": r["title"], "text": r["text"], "version": r["version"],
+            "date": r["date"], "celex": None, "source_file": path.name,
+            "markers": "", "chapter": None,
+        })
+    return rows
+
+
 def main():
     rows = []
     for name, (prefix, version, celex) in SOURCES.items():
@@ -137,6 +164,7 @@ def main():
             print("MISSING:", path)
             continue
         rows += parse_file(path, prefix, version, celex)
+    rows += load_extra()
     df = pd.DataFrame(rows)
     df["n_words"] = df["text"].str.split().str.len()
     OUT.parent.mkdir(exist_ok=True)
@@ -149,3 +177,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+    
