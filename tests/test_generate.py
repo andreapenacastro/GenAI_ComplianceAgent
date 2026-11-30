@@ -156,3 +156,9 @@ def test_quote_with_ellipsis_counts_as_verbatim():
 def test_schema_puts_evidence_before_verdict():
     keys = list(ANSWER_SCHEMA["properties"])
     assert keys.index("citations") < keys.index("answer") < keys.index("status")
+
+
+def test_article5_with_wrong_risk_level_warns():
+    out = _answer(risk_level="transparency")
+    g = generate("q", [ART5], llm=FakeLLM([out]))
+    assert g.answer.status == "answered" and any("Article 5" in w for w in g.warnings)
