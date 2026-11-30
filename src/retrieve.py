@@ -34,7 +34,8 @@ def load_chunks(path: str | Path) -> list[Chunk]:
     if path.suffix == ".parquet":
         import pandas as pd
 
-        rows = pd.read_parquet(path).to_dict("records")
+        df = pd.read_parquet(path)
+        rows = df.astype(object).where(df.notna(), None).to_dict("records")
     else:
         rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
     return [Chunk(**r) for r in rows]
