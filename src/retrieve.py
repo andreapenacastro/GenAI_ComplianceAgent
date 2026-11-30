@@ -94,7 +94,13 @@ class Index:
             for key, val in f.items():
                 if val in (None, "any"):
                     continue
-                if getattr(c, key, None) != val:
+                got = getattr(c, key, None)
+                # a list/tuple/set means "any of these", e.g. {"type": ["article", "annex"]}
+                if isinstance(val, (list, tuple, set)):
+                    mismatch = got not in val
+                else:
+                    mismatch = got != val
+                if mismatch:
                     ok = False
                     break
             if ok:
