@@ -10,10 +10,21 @@ requires-python = ">=3.11"
 dependencies = [
     "beautifulsoup4>=4.15.0",
     "lxml>=6.2.0",
+    "numpy",
     "pandas>=3.1.1",
     "pyarrow>=26.0.1",
+    "pydantic>=2",
+    "rank-bm25",
     "requests>=2.34.2",
+    "sentence-transformers",
 ]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
 
 [project.scripts]
 genai-complianceagent = "genai_complianceagent:main"
