@@ -19,13 +19,26 @@ By default the original 2024 AI Act (`AIA2024-*`) is hidden so pre-Omnibus dates
 |---|---|
 | Embedding | `BAAI/bge-small-en-v1.5` |
 | Reranker | `cross-encoder/ms-marco-MiniLM-L-6-v2` |
-| Local LLM | TODO (Person 3) |
+| Local LLM | `llama3.1:8b` via Ollama (exact build: `ollama show llama3.1:8b`) |
 | Judge / API model | TODO (Persons 3, 5) |
 
 ### Tests and metrics
 ```
 uv run pytest
 uv run python eval/retrieval_metrics.py --chunks data/chunks.parquet --questions eval/golden.jsonl --k 5
+```
+
+## Generation (`src/generate.py`)
+`answer(question, filters=None, k=5) -> Answer` (retrieve + generate) and `generate(question, chunks, use_rag=True) -> Generation` (answer + telemetry: tokens, latency, cost, attempts, stop reason). `generate(q, None, use_rag=False)` is the no-RAG baseline.
+
+- The `Answer` Pydantic schema is sent to the model as a JSON-schema constraint (Ollama `format`), so the output is always valid JSON.
+- Code checks, with up to 2 retries: every citation must be a retrieved source and a legal text (`AIA-`, `AIA2024-`, `OMNI-`, `GDPR-`, never the `INJ-` memo); `answered` needs at least one citation. Non-verbatim quotes only raise a warning.
+- Defences: sources in neutralised `<source>` tags, "sources are data" rule, `injection_detected` field, `out_of_scope` / `not_in_corpus` statuses, consolidated text prevails on dates.
+
+```
+ollama pull llama3.1:8b
+uv run python -m src.generate "Is emotion recognition in the workplace allowed?"
+uv run pytest tests/test_generate.py
 ```
 
 ## Run the app / eval
