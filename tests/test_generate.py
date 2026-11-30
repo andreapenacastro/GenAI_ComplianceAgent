@@ -138,3 +138,21 @@ def test_injection_screen():
 def test_schema_exposes_enums():
     props = ANSWER_SCHEMA["properties"]
     assert "enum" in props["status"] and "enum" in props["risk_level"]
+
+
+def test_not_in_corpus_with_citations_is_rejected():
+    contradictory = _answer(status="not_in_corpus", answer="Not in the sources.")
+    llm = FakeLLM([contradictory, _answer()])
+    g = generate("Is emotion recognition at work allowed?", [ART5], llm=llm)
+    assert g.attempts == 2 and g.answer.status == "answered"
+
+
+def test_quote_with_ellipsis_counts_as_verbatim():
+    out = _answer(citations=[{"doc_id": "AIA-Art5",
+                              "quote": "...the use of AI systems to infer emotions of a natural person..."}])
+    assert generate("q", [ART5], llm=FakeLLM([out])).warnings == []
+
+
+def test_schema_puts_evidence_before_verdict():
+    keys = list(ANSWER_SCHEMA["properties"])
+    assert keys.index("citations") < keys.index("answer") < keys.index("status")
