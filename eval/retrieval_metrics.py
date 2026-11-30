@@ -19,6 +19,20 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src.retrieve import Index, load_chunks  # noqa: E402
 
 
+def load_questions(path: str) -> list[dict]:
+    """Read consecutive JSON objects, whether one per line or pretty-printed over many lines."""
+    text = Path(path).read_text(encoding="utf-8")
+    decoder = json.JSONDecoder()
+    out, i = [], 0
+    while True:
+        while i < len(text) and text[i].isspace():
+            i += 1
+        if i >= len(text):
+            return out
+        obj, i = decoder.raw_decode(text, i)
+        out.append(obj)
+
+
 def recall_at_k(retrieved_docs: list[str], gold: list[str]) -> float:
     return len(set(retrieved_docs) & set(gold)) / len(gold)
 
@@ -35,7 +49,13 @@ def evaluate(index: Index, questions: list[dict], k: int, **search_kwargs) -> di
     rec, mrr = [], []
     for q in rows:
         # dedupe doc_ids in rank order: several chunks can share one doc
-        docs = list(dict.fromkeys(c.doc_id for c in index.search(q["question"], k=k, **search_kwargs)))
+        # "what changed?" questions need the original 2024 text, which is hidden by default
+        filters = {"version": "any"} if q.get("type") == "what-changed" else None
+        docs = list(
+            dict.fromkeys(
+                c.doc_id for c in index.search(q["question"], filters=filters, k=k, **search_kwargs)
+            )
+        )
         rec.append(recall_at_k(docs, q["gold_docs"]))
         mrr.append(reciprocal_rank(docs, q["gold_docs"]))
     n = len(rows) or 1
@@ -50,11 +70,7 @@ def main() -> None:
     args = ap.parse_args()
 
     index = Index(load_chunks(args.chunks))
-    questions = [
-        json.loads(line)
-        for line in Path(args.questions).read_text(encoding="utf-8").splitlines()
-        if line.strip()
-    ]
+    questions = load_questions(args.questions)
     print(f"{'mode':<8} {'rerank':<7} {'n':>3} {'recall@k':>9} {'mrr':>6}")
     for mode in ("bm25", "dense", "hybrid"):
         for rerank in (False, True):
