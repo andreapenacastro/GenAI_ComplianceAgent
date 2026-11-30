@@ -17,6 +17,7 @@ RERANK_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 BGE_QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 DEFAULT_CHUNKS_PATH = Path("data/chunks.parquet")
 RRF_K = 60
+OLD_ACT_PREFIX = "AIA2024-"  # original 2024 AI Act, hidden by default (stale dates)
 
 
 class Chunk(BaseModel):
@@ -79,10 +80,16 @@ class Index:
         )
 
     def _allowed(self, filters: dict | None) -> list[int]:
-        # Default: consolidated only, so the pre-Omnibus dates don't come back.
-        f = {"version": "consolidated", **(filters or {})}
+        # Default: hide only the original 2024 AI Act (AIA2024-*), so the pre-Omnibus
+        # dates don't come back. GDPR, Omnibus and the memo stay searchable.
+        # Passing "version" is literal on the version column; "any" disables the filter
+        # (needed for "what changed?" questions that must see AIA2024-*).
+        f = dict(filters or {})
+        hide_old_act = "version" not in f
         allowed = []
         for i, c in enumerate(self.chunks):
+            if hide_old_act and c.doc_id.startswith(OLD_ACT_PREFIX):
+                continue
             ok = True
             for key, val in f.items():
                 if val in (None, "any"):
