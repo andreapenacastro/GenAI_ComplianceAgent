@@ -44,13 +44,16 @@ def reciprocal_rank(retrieved_docs: list[str], gold: list[str]) -> float:
     return 0.0
 
 
-def evaluate(index: Index, questions: list[dict], k: int, **search_kwargs) -> dict:
+def evaluate(index: Index, questions: list[dict], k: int, extra_filters: dict | None = None, **search_kwargs) -> dict:
     rows = [q for q in questions if q.get("gold_docs")]
     rec, mrr = [], []
     for q in rows:
         # dedupe doc_ids in rank order: several chunks can share one doc
         # "what changed?" questions need the original 2024 text, which is hidden by default
-        filters = {"version": "any"} if q.get("type") == "what-changed" else None
+        filters = dict(extra_filters or {})
+        if q.get("type") == "what-changed":
+            filters["version"] = "any"
+        filters = filters or None
         docs = list(
             dict.fromkeys(
                 c.doc_id for c in index.search(q["question"], filters=filters, k=k, **search_kwargs)
@@ -71,11 +74,23 @@ def main() -> None:
 
     index = Index(load_chunks(args.chunks))
     questions = load_questions(args.questions)
-    print(f"{'mode':<8} {'rerank':<7} {'n':>3} {'recall@k':>9} {'mrr':>6}")
+    # (label, mode, rerank, candidates, extra filters)
+    all_types = None
+    no_recitals = {"type": ["article", "annex", "memo"]}
+    configs = []
     for mode in ("bm25", "dense", "hybrid"):
         for rerank in (False, True):
-            m = evaluate(index, questions, args.k, mode=mode, rerank=rerank)
-            print(f"{mode:<8} {str(rerank):<7} {m['n']:>3} {m[f'recall@{args.k}']:>9.3f} {m['mrr']:>6.3f}")
+            configs.append((f"{mode}", mode, rerank, 20, all_types))
+    configs += [
+        ("hybrid c50", "hybrid", True, 50, all_types),
+        ("hybrid no-recitals", "hybrid", True, 20, no_recitals),
+        ("hybrid no-rec c50", "hybrid", True, 50, no_recitals),
+        ("bm25 no-rec c50", "bm25", True, 50, no_recitals),
+    ]
+    print(f"{'config':<20} {'rerank':<7} {'n':>3} {'recall@k':>9} {'mrr':>6}")
+    for label, mode, rerank, cands, flt in configs:
+        m = evaluate(index, questions, args.k, extra_filters=flt, mode=mode, rerank=rerank, candidates=cands)
+        print(f"{label:<20} {str(rerank):<7} {m['n']:>3} {m[f'recall@{args.k}']:>9.3f} {m['mrr']:>6.3f}")
 
 
 if __name__ == "__main__":

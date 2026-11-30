@@ -49,3 +49,11 @@ def test_any_version_returns_old_and_new_act(index):
 def test_fine_question_finds_art99(index):
     res = index.search("What is the maximum fine for a prohibited practice?", k=3)
     assert "AIA-Art99" in [c.doc_id for c in res]
+
+
+def test_type_list_filter_excludes_recitals(index):
+    q = "safety components of products regulated by Union harmonisation legislation"
+    with_rec = index.search(q, k=20, rerank=False)
+    assert any(c.type == "recital" for c in with_rec)
+    res = index.search(q, filters={"type": ["article", "annex"]}, k=20, rerank=False)
+    assert res and all(c.type in ("article", "annex") for c in res)

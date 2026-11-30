@@ -30,3 +30,6 @@ uv run python eval/retrieval_metrics.py --chunks data/chunks.parquet --questions
 
 ## Run the app / eval
 TODO (Persons 4, 5)
+
+### Excluding recitals (opt-in)
+Recitals are explanatory text and are 37% of the chunks; they often outrank the binding article. Pass `filters={"type": ["article", "annex", "memo"]}` to search only those. A list value means "any of these". Not the default, so current behaviour is unchanged. On the golden set (hybrid + reranker, k=5) it raised recall@5 from 0.42 to 0.58 and MRR from 0.27 to 0.41 (18 questions, see `eval/retrieval_results.txt`).
