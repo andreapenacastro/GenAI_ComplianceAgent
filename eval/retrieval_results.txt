@@ -1,0 +1,7 @@
+mode     rerank    n  recall@k    mrr
+bm25     False    18     0.417  0.282
+bm25     True     18     0.444  0.301
+dense    False    18     0.361  0.210
+dense    True     18     0.417  0.296
+hybrid   False    18     0.417  0.247
+hybrid   True     18     0.417  0.270

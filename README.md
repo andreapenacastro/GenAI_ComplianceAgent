@@ -12,7 +12,7 @@ cp .env.example .env
 `retrieve(query, filters, k) -> list[Chunk]`
 
 Pipeline: BM25 + dense search -> reciprocal rank fusion (k=60) -> cross-encoder rerank -> top-k.
-Default filter is `version = consolidated` so pre-Omnibus dates are not returned. Use `filters={"version": "original"}` or `"any"` for "what changed?" questions.
+By default the original 2024 AI Act (`AIA2024-*`) is hidden so pre-Omnibus dates are not returned; GDPR, the Omnibus and the memo stay searchable. Pass `filters={"version": "any"}` to include everything (e.g. "what changed?" questions). A `version` value is matched literally against the version column (`original` also covers GDPR and OMNI).
 
 ### Models (exact names)
 | Role | Model |
