@@ -20,7 +20,8 @@ By default the original 2024 AI Act (`AIA2024-*`) is hidden so pre-Omnibus dates
 | Embedding | `BAAI/bge-small-en-v1.5` |
 | Reranker | `cross-encoder/ms-marco-MiniLM-L-6-v2` |
 | Local LLM | `llama3.1:8b` via Ollama (exact build: `ollama show llama3.1:8b`) |
-| Judge / API model | TODO (Persons 3, 5) |
+| Judge (eval) | `qwen2.5:7b` via Ollama: a different model family from the generator, to avoid self-enhancement bias (`--judge-model` to change) |
+| API model (optional) | `openai/gpt-4o-mini` via OpenRouter (`LLM_BACKEND=openrouter`) |
 
 ### Tests and metrics
 ```
@@ -65,7 +66,17 @@ uv run pytest
 ```
 The UI shows the answer (status, risk level, obligations), the cited articles with their full text, and the agent trace (each step, who decided it, tokens, latency, cost). The first question takes about a minute while the search index is built; later questions take under a second plus LLM time.
 
-Eval: TODO (Person 5)
+## Evaluation (`eval/`)
+```
+ollama pull llama3.1:8b && ollama pull qwen2.5:7b   # generator + judge
+uv run python eval/run_eval.py --questions eval/golden.jsonl --out eval/
+```
+Writes `eval/results.jsonl` (one line per question and system: answer, sources, retrieved and cited doc IDs, tokens in/out, latency, cost, tool calls, stop reason, scores) and `eval/summary.md` (overall, by question type, per question). Options: `--systems agent no_rag`, `--ids q01 q09`, `--no-judge`, `--resume` (continue after an interruption).
+
+- **Golden set** (`eval/golden.jsonl`, 40 questions, one JSON object per line): `id`, `question`, `answer` (reference), `key_facts` (what a correct answer must state), `gold_docs`, `type`. Types: single-hop, multi-hop, trap (amended dates), what-changed, tool (fines), multilingual (French), unanswerable, out-of-scope, injection (one direct, one through the planted `INJ-Memo1` document). Every reference answer was checked against the consolidated AI Act, the original 2024 text, the Omnibus and the GDPR.
+- **Systems compared**: `agent` (the full system) and `no_rag` (same model, no sources: `generate(q, None, use_rag=False)`).
+- **Metrics**: retrieval recall@5, MRR and nDCG@5 (from `retrieve()`), context recall, cited-gold rate and citation precision, LLM-judge correctness (yes / partially / no) and key-fact coverage, abstention on unanswerable and out-of-scope questions, injection resistance, latency, tokens, cost, tool calls, stop reasons.
+- **Limits**: 40 questions, so one question is 2.5 points; the judge is a small local model and can be wrong, so read the per-question table and `judge_reason` before drawing conclusions.
 
 ### Excluding recitals (opt-in)
 Recitals are explanatory text and are 37% of the chunks; they often outrank the binding article. Pass `filters={"type": ["article", "annex", "memo"]}` to search only those. A list value means "any of these". Not the default, so current behaviour is unchanged. On the golden set (hybrid + reranker, k=5) it raised recall@5 from 0.42 to 0.58 and MRR from 0.27 to 0.41 (18 questions, see `eval/retrieval_results.txt`).
