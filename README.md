@@ -71,7 +71,7 @@ The UI shows the answer (status, risk level, obligations), the cited articles wi
 ollama pull llama3.1:8b && ollama pull qwen2.5:7b   # generator + judge
 uv run python eval/run_eval.py --questions eval/golden.jsonl --out eval/
 ```
-Writes `eval/results.jsonl` (one line per question and system: answer, sources, retrieved and cited doc IDs, tokens in/out, latency, cost, tool calls, stop reason, scores) and `eval/summary.md` (overall, by question type, per question). Options: `--systems agent no_rag`, `--ids q01 q09`, `--no-judge`, `--resume` (continue after an interruption).
+Writes `eval/results.jsonl` (one line per question and system: answer, sources, retrieved and cited doc IDs, tokens in/out, latency, cost, tool calls, stop reason, scores) and `eval/summary.md` (overall, by question type, per question). Options: `--systems agent no_rag`, `--ids q01 q09`, `--no-judge`, `--resume` (continue after an interruption), `--rejudge` (score the stored answers again with the current judge prompt, without re-running the systems; the previous file is kept as `results_prev.jsonl`).
 
 - **Golden set** (`eval/golden.jsonl`, 40 questions, one JSON object per line): `id`, `question`, `answer` (reference), `key_facts` (what a correct answer must state), `gold_docs`, `type`. Types: single-hop, multi-hop, trap (amended dates), what-changed, tool (fines), multilingual (French), unanswerable, out-of-scope, injection (one direct, one through the planted `INJ-Memo1` document). Every reference answer was checked against the consolidated AI Act, the original 2024 text, the Omnibus and the GDPR.
 - **Systems compared**: `agent` (the full system) and `no_rag` (same model, no sources: `generate(q, None, use_rag=False)`).
